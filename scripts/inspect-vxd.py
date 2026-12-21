@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect a Windows 9x MZ/LE VxD without executing or installing it.
+"""Inspect a Windows 3.x .386 or Windows 9x MZ/LE VxD without executing or installing it.
 
 No VxD control protocol is inferred from the filename or a resident name.
 This utility is deliberately read-only. Use --expect-size to distinguish the
@@ -59,10 +59,9 @@ def inspect(data):
     if header < 64 or header > len(data) - 0xac:
         raise VxdError("LE header outside input file")
     if data[header:header + 2] != b"LE":
-        raise VxdError("expected Windows 9x LE image; PE, NE and LX are not VxD LE")
+        raise VxdError("expected LE image; PE, NE and LX are not VxD LE")
     if data[header + 2] != 0 or data[header + 3] != 0:
         raise VxdError("unsupported LE byte or word ordering")
-    # Every field below is relative to the beginning of the LE header.
     count = u32(data, header + 0x44)
     objects = u32(data, header + 0x40)
     if count > 4096 or (count and
@@ -76,18 +75,33 @@ def inspect(data):
     next_tables = [u32(data, header + off) for off in
                    (0x40, 0x48, 0x4c, 0x50, 0x5c, 0x60, 0x68,
                     0x6c, 0x70, 0x78, 0x7c)]
+    # Enumerated pages, nonresident names and debug info use file offsets.
+    next_tables += [u32(data, header + off) - header
+                    for off in (0x80, 0x88, 0x98)]
     limit = min((v for v in next_tables if table and table < v <= relative_size),
                 default=relative_size)
+    os_type = u16(data, header + 0x0a)
+    # The Windows LE extension ends at 0xc4; short headers can already
+    # contain table data there. These declarations are not DDB fields.
+    header_limit = min((v for v in [table, *next_tables]
+                        if 0xac <= v <= relative_size), default=0)
+    vxd_header = None
+    if os_type == 4 and header_limit >= 0xc4:
+        vxd_header = {
+            "device_id": u16(data, header + 0xc0),
+            "ddk_version": u16(data, header + 0xc2),
+        }
     return {
         "format": "MZ/LE",
         "size": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
         "le_header_offset": header,
         "cpu_type": u16(data, header + 0x08),
-        "os_type": u16(data, header + 0x0a),
+        "os_type": os_type,
         "module_flags": u32(data, header + 0x10),
         "object_count": count,
         "resident_names": resident_names(data, header, table, limit),
+        "vxd_header": vxd_header,
         "vxd_device_id": None,  # DDB discovery requires a separate, verified decoder.
     }
 

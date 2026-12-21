@@ -43,6 +43,35 @@ class InspectorTests(unittest.TestCase):
         self.assertIsNone(result["vxd_device_id"])
         self.assertEqual(len(result["sha256"]), 64)
 
+    def test_win386_header_declarations(self):
+        b = sample()
+        struct.pack_into("<H", b, 0x80 + 0x0a, 4)
+        struct.pack_into("<I", b, 0x80 + 0x40, 0xc4)
+        struct.pack_into("<I", b, 0x80 + 0x58, 0xdc)
+        struct.pack_into("<I", b, 0x80 + 0x5c, 0xe4)
+        b[0x80 + 0xdc:0x80 + 0xe0] = b"\x01V\x00\x00"
+        struct.pack_into("<HH", b, 0x80 + 0xc0, 0x1234, 0x030a)
+        result = mod.inspect(b)
+        self.assertEqual(result["vxd_header"],
+                         {"device_id": 0x1234, "ddk_version": 0x030a})
+        self.assertIsNone(result["vxd_device_id"])
+        struct.pack_into("<H", b, 0x80 + 0x0a, 1)
+        self.assertIsNone(mod.inspect(b)["vxd_header"])
+
+    def test_short_win386_header_does_not_decode_object_bytes(self):
+        b = sample()
+        struct.pack_into("<H", b, 0x80 + 0x0a, 4)
+        struct.pack_into("<HH", b, 0x80 + 0xc0, 0x1234, 0x030a)
+        self.assertIsNone(mod.inspect(b)["vxd_header"])
+
+    def test_resident_names_stop_before_page_data(self):
+        b = sample()
+        struct.pack_into("<I", b, 0x80 + 0x5c, 0)
+        # The first data page starts just before the name terminator.
+        struct.pack_into("<I", b, 0x80 + 0x80, 0x80 + 0xc4 + 10)
+        with self.assertRaisesRegex(mod.VxdError, "unterminated"):
+            mod.inspect(b)
+
     def test_wrong_magic(self):
         b = sample()
         b[0] = 0
