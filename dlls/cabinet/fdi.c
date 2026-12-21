@@ -278,7 +278,7 @@ static void QTMupdatemodel(struct QTMmodel *model, int sym) {
  */
 static int make_decode_table(cab_ULONG nsyms, cab_ULONG nbits,
                              const cab_UBYTE *length, cab_UWORD *table) {
-  register cab_UWORD sym;
+  register cab_ULONG sym;
   register cab_ULONG leaf;
   register cab_UBYTE bit_num = 1;
   cab_ULONG fill;
