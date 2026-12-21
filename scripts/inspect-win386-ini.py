@@ -10,8 +10,8 @@ MAX_SIZE = 1024 * 1024
 SECTION = re.compile(r"\[([^\]]+)\][ \t]*(?:;.*)?")
 VXD_LISTS = {"network", "netcard", "netcard3", "netmisc", "transport"}
 KEYS = {
-    "386enh": VXD_LISTS | {"device"},
-    "boot": {"network.drv"},
+    "386enh": VXD_LISTS | {"device", "display"},
+    "boot": {"network.drv", "display.drv", "286grabber", "386grabber"},
     "network": {"autostart"},
 }
 
@@ -49,7 +49,15 @@ def inspect(contents):
         elif not value:
             warnings.append(f"line {number}: empty device reference")
 
-        if key in VXD_LISTS or key == "autostart":
+        if key == "display":
+            if not value or value == "*":
+                warnings.append(f"line {number}: empty virtual display reference")
+            else:
+                entry["driver"] = {
+                    "reference": value,
+                    "kind": "builtin" if value.startswith("*") else "file",
+                }
+        elif key in VXD_LISTS or key == "autostart":
             # WfW documents a single comma-separated line. Do not infer
             # continuation, quoting or inline comment rules for driver lists.
             tokens = [token.strip(" \t") for token in value.split(",")] if value else []

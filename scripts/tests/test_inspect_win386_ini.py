@@ -38,6 +38,30 @@ class Win386IniTests(unittest.TestCase):
         self.assertEqual([x["kind"] for x in network["drivers"]],
                          ["builtin", "file", "file", "builtin"])
 
+    def test_display_vdd_is_separate_from_display_driver_and_grabbers(self):
+        result = self.run_ini(
+            b"[boot]\r\ndisplay.drv=cga.drv\r\n286grabber=cga.gr2\r\n"
+            b"386grabber=cga.gr3\r\n[boot.description]\r\ndisplay.drv=CGA\r\n"
+            b"[386Enh]\r\ndisplay=vddcga.386\r\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["warnings"], [])
+        display, standard_grabber, enhanced_grabber, vdd = report["entries"]
+        self.assertEqual(display["value"], "cga.drv")
+        self.assertEqual(standard_grabber["value"], "cga.gr2")
+        self.assertEqual(enhanced_grabber["value"], "cga.gr3")
+        self.assertNotIn("driver", display)
+        self.assertEqual(vdd["driver"], {"reference": "vddcga.386", "kind": "file"})
+
+    def test_builtin_display_and_duplicate_reference(self):
+        result = self.run_ini(b"[386Enh]\ndisplay=*VDDVGA\ndisplay=VDDVGA30.386\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        first, second = report["entries"]
+        self.assertEqual(first["driver"], {"reference": "*VDDVGA", "kind": "builtin"})
+        self.assertEqual(second["driver"], {"reference": "VDDVGA30.386", "kind": "file"})
+        self.assertIn("duplicate [386enh] display", report["warnings"][0])
+
     def test_duplicate_and_malformed_lists_are_not_merged(self):
         result = self.run_ini(b"[386Enh]\nnetwork=vnetbios.386,vwc.386\n"
                               b"network=*vnetbios,,*vwc\nnetwork=\n")

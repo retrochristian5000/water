@@ -126,6 +126,20 @@ explicit .vxd names but do not rewrite an explicit .386 request to a
 different module. This is not a Win9x static loader and does not claim
 that Windows 95 rejected legacy .386 files at startup.
 
+**Display drivers also have separate layers.** Inspect the Win16 GDI
+driver in [boot] display.drv, the DOS-window grabber in [boot] 386grabber,
+and the enhanced-mode virtual display device in [386Enh] display.
+The inspector reports these independently; a starred display name is
+not an external file, and a .DRV or grabber cannot stand in for the VDD.
+The [Windows 3.1 Resource Kit](https://vtda.org/docs/computing/Microsoft/OS/030-31645_Microsoft_Windows_3.1_Resource_Kit_1992.pdf#page=165)
+lists VDD8514.386 (IBM 8514/A), VDDTIGA.386 (TIGA), and VDDVGA30.386 (VGA
+compatibility). [Microsoft KB 81609](https://jeffpar.github.io/kbarchive/kb/081/Q81609/)
+identifies VDDVGA30.386 as the external legacy option, distinct from
+the built-in *vddvga. [KB 84753](https://jeffpar.github.io/kbarchive/kb/084/Q84753/)
+documents the Windows 3.0 CGA trio: CGA.DRV, CGA.GR3, and VDDCGA.386.
+That trio can be installed on 3.1, but Microsoft did not ship the CGA
+driver with 3.1. None of these paths uses DirectX.
+
 **Shell handoff:** `SYSTEM.INI [boot] shell=` (usually
 `PROGMAN.EXE`) determines the initial shell. Shell startup, not
 the INI file parser or the DOS bootstrap, owns `WIN.INI [windows]
