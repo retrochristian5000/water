@@ -40,3 +40,14 @@ also describes a vendor-modified VDD; don't assume that copy is stock.
 Water's existing read-only BIOS query (`INT 10h / AH=0Fh`) is a starting
 point only. This research did not add mode switching, a CGA renderer, or
 original driver execution, and no binaries were downloaded or imported.
+
+## Water's current setup behavior
+
+Win16 USER still loads the generic DISPLAY.DRV frontend rather than
+selecting the installed CGA.DRV from SYSTEM.INI. Wine's bitmap font
+initialization uses its registry-backed font setup; the Q84753 INI font
+entries are not a native CGA font pipeline. WINOLDAP and WINOA386 read
+286grabber and 386grabber respectively and attempt to load the selected
+module. They do not connect it to a functioning VDD or CGA renderer.
+A missing configured module and an invalid module must remain distinguishable
+from each other, and neither is evidence that the display hardware is active.

@@ -59,9 +59,10 @@ static DWORD wait_input_idle( HANDLE process, DWORD timeout )
 }
 
 
-static BOOL load_video_grabber( HINSTANCE16 *module )
+static DWORD load_video_grabber( HINSTANCE16 *module )
 {
     char name[MAX_PATH];
+    HINSTANCE16 loaded;
     DWORD len;
 
     *module = 0;
@@ -71,21 +72,31 @@ static BOOL load_video_grabber( HINSTANCE16 *module )
     {
         WINE_TRACE( "no [boot] %s configured; continuing without a video grabber\n",
                     WINE_WINOLDAP_GRABBER_KEY );
-        return TRUE;
+        return ERROR_SUCCESS;
     }
 
-    *module = LoadLibrary16( name );
-    if (*module < 32)
+    /* A full buffer cannot tell us that the name is complete. Do not
+     * try to load a different file with the truncated name.
+     */
+    if (len >= ARRAY_SIZE(name) - 1)
+    {
+        WINE_WARN( "too long: [boot] %s in SYSTEM.INI\n",
+                   WINE_WINOLDAP_GRABBER_KEY );
+        return ERROR_FILENAME_EXCED_RANGE;
+    }
+
+    loaded = LoadLibrary16( name );
+    if (loaded < 32)
     {
         WINE_WARN( "unable to load [boot] %s=%s (error %u)\n",
-                   WINE_WINOLDAP_GRABBER_KEY, wine_dbgstr_a(name), *module );
-        *module = 0;
-        return FALSE;
+                   WINE_WINOLDAP_GRABBER_KEY, wine_dbgstr_a(name), loaded );
+        return loaded ? loaded : ERROR_NOT_ENOUGH_MEMORY;
     }
+    *module = loaded;
 
     WINE_TRACE( "loaded [boot] %s=%s as %04x\n",
                 WINE_WINOLDAP_GRABBER_KEY, wine_dbgstr_a(name), *module );
-    return TRUE;
+    return ERROR_SUCCESS;
 }
 
 
@@ -97,14 +108,14 @@ WORD WINAPI WinMain16( HINSTANCE16 inst, HINSTANCE16 prev, LPSTR cmdline, WORD s
     PROCESS_INFORMATION info;
     STARTUPINFOA startup;
     HINSTANCE16 grabber;
-    DWORD count, exit_code = 1;
+    DWORD count, error, exit_code = 1;
 
     WINE_TRACE( "%x %x %s %u\n", inst, prev, wine_dbgstr_a(cmdline), show );
 
-    if (!load_video_grabber( &grabber ))
+    if ((error = load_video_grabber( &grabber )))
     {
         HeapFree( GetProcessHeap(), 0, cmdline );
-        ExitThread( ERROR_FILE_NOT_FOUND );
+        ExitThread( error );
     }
 
     memset( &startup, 0, sizeof(startup) );
