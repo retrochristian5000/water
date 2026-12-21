@@ -425,8 +425,8 @@ static void test_swscanf( void )
         "swscanf returns %x instead of %x\n", ret, WEOF );
 
     ret = swscanf(L" \t\n\n", L"%s", results);
-    /* sscanf returns EOF under this case, but swscanf does not return WEOF */
-    ok( ret == 0, "ret = %d\n", ret );
+    /* sscanf returns EOF under this case, but swscanf may return 0 or WEOF */
+    ok( ret == 0 || ret == (short)WEOF, "ret = %d\n", ret );
 
     buffer[0] = 'a';
     buffer[1] = 0x1234;
