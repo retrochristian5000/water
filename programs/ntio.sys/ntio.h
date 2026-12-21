@@ -10,6 +10,7 @@
 #include "windef.h"
 #include "winnt.h"
 
+void WINAPI DOSVM_Int10Handler(I386_CONTEXT *);
 void WINAPI DOSVM_Int11Handler(I386_CONTEXT *);
 void WINAPI DOSVM_Int12Handler(I386_CONTEXT *);
 void WINAPI DOSVM_Int13Handler(I386_CONTEXT *);

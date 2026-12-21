@@ -225,7 +225,7 @@ static void DOSMEM_FillBiosSegments(void)
     pBiosData->VideoMode            = 3;
     pBiosData->VideoColumns         = 80;
     pBiosData->VideoPageSize        = 80 * 25 * 2;
-    pBiosData->VideoPageStartAddr   = 0xb800;
+    pBiosData->VideoPageStartAddr   = 0; /* page zero offset, not B800h */
     pBiosData->VideoCtrlAddr        = 0x3d4;
     pBiosData->Ticks                = DOSMEM_GetTicksSinceMidnight();
     pBiosData->NbHardDisks          = hard_disks;

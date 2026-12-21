@@ -125,6 +125,28 @@ void WINAPI DOSVM_Int16Handler( I386_CONTEXT *context )
 
 
 /**********************************************************************
+ *          DOSVM_Int10Handler
+ *
+ * Report the current guest BIOS video state, not the host console mode.
+ * Mode setting and display memory rendering are not implemented here.
+ */
+void WINAPI DOSVM_Int10Handler( I386_CONTEXT *context )
+{
+    const BIOSDATA *bios;
+
+    if (AH_reg(context) != 0x0f)
+    {
+        WARN("unsupported video BIOS function %02x\n", AH_reg(context));
+        return;
+    }
+
+    bios = DOSVM_BiosData();
+    SET_AL( context, bios->VideoMode );
+    SET_AH( context, bios->VideoColumns );
+    SET_BH( context, bios->VideoCurPage );
+}
+
+/**********************************************************************
  *	    DOSVM_Int11Handler
  *
  * Handler for int 11h (get equipment list).
