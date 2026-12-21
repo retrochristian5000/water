@@ -476,7 +476,7 @@ static HRESULT WINAPI convert_DataConvert(IDataConvert* iface,
         case DBTYPE_R4:          hr = VarI2FromR4(*(FLOAT*)src, d);              break;
         case DBTYPE_R8:          hr = VarI2FromR8(*(double*)src, d);             break;
         case DBTYPE_CY:          hr = VarI2FromCy(*(CY*)src, d);                 break;
-        case DBTYPE_DATE:        hr = VarI2FromDate(*(DATE*)src, d);             break;
+        case DBTYPE_DATE:        hr = VarI2FromDate(*(DATE*)src, LOCALE_USER_DEFAULT, 0, d); break;
         case DBTYPE_BSTR:        hr = VarI2FromStr(*(WCHAR**)src, LOCALE_USER_DEFAULT, 0, d); break;
         case DBTYPE_BOOL:        hr = VarI2FromBool(*(VARIANT_BOOL*)src, d);     break;
         case DBTYPE_DECIMAL:     hr = VarI2FromDec(src, d);                      break;
