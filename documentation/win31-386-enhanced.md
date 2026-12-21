@@ -63,6 +63,20 @@ external `vnetbios.386` in its WfW 3.1 example from `*vnetbios` in its 3.11
 example. Water's Win32 `vnetbios.vxd` is not a substitute for either VMM
 provider.
 
+**Inspect a guest configuration** without installing or running its drivers:
+
+```sh
+python3 scripts/inspect-win386-ini.py /path/to/SYSTEM.INI
+```
+
+The report retains repeated `[386Enh] device=` entries in file order and
+shows `network=` lists separately from `[boot] network.drv`. It preserves
+the distinction between starred built-ins and file references and flags
+repeated scalar keys without selecting a winner. This is a diagnostic
+inventory, not the original VMM parser or a driver load order. Windows ANSI
+defaults to CP1252 for unmarked files; use `--encoding` for a different
+guest code page.
+
 **Shell handoff:** `SYSTEM.INI [boot] shell=` (usually
 `PROGMAN.EXE`) determines the initial shell. Shell startup, not
 the INI file parser or the DOS bootstrap, owns `WIN.INI [windows]
