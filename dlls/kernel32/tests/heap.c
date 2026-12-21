@@ -1411,7 +1411,7 @@ static void test_GlobalAlloc(void)
 
     for (alloc_size = 1; alloc_size < 0x10000000; alloc_size <<= 5)
     {
-        winetest_push_context( "size %#Ix", alloc_size );
+        winetest_push_context( "size %#lx", alloc_size );
 
         mem = GlobalAlloc( GMEM_FIXED, alloc_size );
         ok( !!mem, "GlobalAlloc failed, error %lu\n", GetLastError() );
