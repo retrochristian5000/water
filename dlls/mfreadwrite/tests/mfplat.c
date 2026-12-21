@@ -1338,7 +1338,7 @@ static void test_source_reader_aspect_ratio(void)
 
     for (i = 0; i < ARRAY_SIZE(video_streams); i++)
     {
-        winetest_push_context("input desc %lu", i);
+        winetest_push_context("input desc %u", i);
 
         source = create_test_source(&video_streams[i], 1);
         ok(!!source, "create_test_source\n");
