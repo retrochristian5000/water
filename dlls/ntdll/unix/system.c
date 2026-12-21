@@ -1097,9 +1097,11 @@ static BOOL sysfs_count_list_elements(const char *filename, unsigned int *result
         char op;
         unsigned int beg, end;
 
-        if (!fscanf(f, "%u%c ", &beg, &op)) break;
-        if(op == '-')
-            fscanf(f, "%u%c ", &end, &op);
+        if (fscanf(f, "%u%c ", &beg, &op) != 2) break;
+        if (op == '-')
+        {
+            if (fscanf(f, "%u%c ", &end, &op) != 2) break;
+        }
         else
             end = beg;
 
