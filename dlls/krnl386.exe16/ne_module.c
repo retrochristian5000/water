@@ -722,6 +722,14 @@ static BOOL krnl386_compatible_hides_kernel_ordinal( const NE_MODULE *module, WO
     if (!is_kernel_module( module )) return FALSE;
     state = get_krnl386_guest_state();
 
+    /* NT 3.x WOW can host enhanced-mode applications without providing
+     * the DOS WIN386 VxD ABI. Do not depend on a release's ordinal table
+     * to hide this surface (notably NT 3.50 has no such table here).
+     */
+    if (krnl386_state_is_nt( state ) && state->profile.major == 3 &&
+        is_vxd_entry_ordinal( ordinal ))
+        return TRUE;
+
     if (krnl386_state_is_pre9x_standard( state ))
     {
         /* Standard mode has no WIN386/VMM VxD surface. */
@@ -802,8 +810,7 @@ static BOOL krnl386_compatible_hides_kernel_ordinal( const NE_MODULE *module, WO
                (ordinal >= 533 && ordinal <= 539) ||
                (ordinal >= 541 && ordinal <= 568) ||
                (ordinal >= 600 && ordinal <= 653) ||
-               (ordinal >= 700 && ordinal <= 704) ||
-               is_vxd_entry_ordinal( ordinal );
+               (ordinal >= 700 && ordinal <= 704);
     }
 
     if (krnl386_state_is_nt_version( state, 3, 51 ))
@@ -818,8 +825,7 @@ static BOOL krnl386_compatible_hides_kernel_ordinal( const NE_MODULE *module, WO
                (ordinal >= 542 && ordinal <= 543) ||
                (ordinal >= 545 && ordinal <= 568) ||
                (ordinal >= 600 && ordinal <= 653) ||
-               (ordinal >= 700 && ordinal <= 704) ||
-               is_vxd_entry_ordinal( ordinal );
+               (ordinal >= 700 && ordinal <= 704);
     }
 
     if (krnl386_state_is_nt5_plus( state ))

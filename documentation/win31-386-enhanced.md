@@ -106,6 +106,15 @@ not a load: no pages are mapped, fixups applied, or VMM entry points
 called. It neither registers a built-in alias nor handles a starred
 SYSTEM.INI reference.
 
+**NT 3.x WOW is a separate host.** NT's x86 WOW can host applications
+that expect enhanced mode, but does not supply DOS Windows' VxD ABI
+([Microsoft KB 165214](https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/165/214.HTM)).
+Water hides the DOS WIN386 VxD exports in its NT 3.1, 3.50, and 3.51
+guest projections. In particular, NT 3.50 must not fall through to the
+common backing KERNEL's VxD entries merely because there is no full
+NT 3.50 export table. This does not add an NTVDM VDD implementation
+or change DOS WIN386's handling of external driver files.
+
 **Shell handoff:** `SYSTEM.INI [boot] shell=` (usually
 `PROGMAN.EXE`) determines the initial shell. Shell startup, not
 the INI file parser or the DOS bootstrap, owns `WIN.INI [windows]
