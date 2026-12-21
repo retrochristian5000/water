@@ -106,13 +106,65 @@ def inspect(data):
     }
 
 
+
+def unique_child(directory, name, *, is_directory=False):
+    matches = [entry for entry in directory.iterdir()
+               if entry.name.lower() == name.lower()]
+    if len(matches) > 1:
+        raise VxdError(f"ambiguous case-insensitive {name} in {directory}")
+    if not matches:
+        return None
+    entry = matches[0]
+    if entry.is_symlink() or not (entry.is_dir() if is_directory else entry.is_file()):
+        raise VxdError(f"not a regular {'directory' if is_directory else 'file'}: {entry}")
+    return entry
+
+
+def audit_win95_vtcp(windows):
+    # KB 140903 documents this two-directory collision for the TCP/IP files.
+    # This is an offline inventory, not a general VxD resolution algorithm.
+    primary = unique_child(windows, "vtcp.386")
+    system = unique_child(windows, "system", is_directory=True)
+    secondary = unique_child(system, "vtcp.386") if system else None
+    candidates = []
+    for path in (primary, secondary):
+        if path is None:
+            continue
+        size = path.stat().st_size
+        candidate = {"path": str(path), "size": size,
+                     "size_matches_published_win95": size == 47377}
+        with path.open("rb") as source:
+            data = source.read(1024 * 1024 + 1)
+        if len(data) > 1024 * 1024:
+            candidate["header_error"] = "image exceeded inspection limit"
+        elif len(data) != size:
+            candidate["header_error"] = "image changed size during inspection"
+        else:
+            try:
+                candidate["image"] = inspect(data)
+            except VxdError as exc:
+                candidate["header_error"] = str(exc)
+        candidates.append(candidate)
+    return {
+        "kb_140903_candidate": candidates[0]["path"] if candidates else None,
+        "windows_copy_shadows_system": primary is not None and secondary is not None,
+        "candidates": candidates,
+    }
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("file", type=Path, help="read-only VxD image to inspect")
+    parser.add_argument("file", type=Path, help="VxD image or guest Windows directory")
+    parser.add_argument("--win95-vtcp", action="store_true",
+                        help="audit VTCP.386 candidates under the guest Windows directory")
     parser.add_argument("--expect-size", type=int, help="fail on size mismatch")
     parser.add_argument("--expect-name", help="require name in LE resident-name table")
     args = parser.parse_args(argv)
+    if args.win95_vtcp and (args.expect_size is not None or args.expect_name is not None):
+        parser.error("--win95-vtcp cannot be combined with image expectations")
     try:
+        if args.win95_vtcp:
+            print(json.dumps(audit_win95_vtcp(args.file), indent=2, sort_keys=True))
+            return 0
         data = args.file.read_bytes()
         result = inspect(data)
         if args.expect_size is not None and result["size"] != args.expect_size:

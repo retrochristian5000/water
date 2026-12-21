@@ -54,3 +54,20 @@ network driver's selection and initialization, starting with the
 Windows-directory versus System-directory collision from KB 140903.
 Keep that case separate from DOS WIN386 and from a Win32 application opening
 a Wine `.vxd` module. This audit made no loader, networking, or build change.
+
+### VTCP.386
+
+Microsoft [KB 137335](https://jeffpar.github.io/kbarchive/kb/137/Q137335/)
+lists VTCP as VxD device ID `048A`. That identifies the driver, not its
+service table. Novell's [Windows 95 transport overview](https://support.novell.com/techcenter/articles/ana19961101.html)
+places VTCP between VTDI and VIP, with NDIS below VIP. Host Winsock support
+or a same-named Wine module would not provide that guest service ABI.
+
+For a read-only check of an installed guest tree, run
+`python3 scripts/inspect-vxd.py --win95-vtcp /path/to/WINDOWS`.
+It reports both exact .386 paths, the candidate that precedes the other
+in the documented KB 140903 scenario, and each file's header result.
+A bad higher-priority header remains visible; the audit does not silently
+select a different driver. The published 47,377-byte size is shared by RTM
+and OSR2 and is not a version or authenticity check. The displayed candidate
+is not proof of what a running guest actually loaded.

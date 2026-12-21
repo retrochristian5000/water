@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Bounded MZ/LE inspector regression tests, using artificial fixtures only."""
 import importlib.util
+import json
 from pathlib import Path
 import struct
+import subprocess
 import sys
+import tempfile
 import unittest
 
 SOURCE = Path(__file__).resolve().parents[1] / "inspect-vxd.py"
@@ -108,6 +111,43 @@ class InspectorTests(unittest.TestCase):
         b = sample()
         struct.pack_into("<I", b, 0x80 + 0x58, 0)
         self.assertEqual(mod.inspect(b)["resident_names"], [])
+
+    def test_vtcp_path_precedence_does_not_depend_on_size_or_header(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            windows = Path(tmp)
+            system = windows / "SYSTEM"
+            system.mkdir()
+            preferred = windows / "VtCp.386"
+            installed = system / "VTCP.386"
+            data = bytes(sample()).ljust(47377, bytes(1))
+            installed.write_bytes(data)
+            (windows / "VTCP.VXD").write_bytes(b"not an alternate")
+            initial = mod.audit_win95_vtcp(windows)
+            self.assertEqual(initial["kb_140903_candidate"], str(installed))
+            self.assertFalse(initial["windows_copy_shadows_system"])
+            preferred.write_bytes(b"invalid header")
+            result = subprocess.run(
+                [sys.executable, str(SOURCE), "--win95-vtcp", str(windows)],
+                check=True, text=True, capture_output=True)
+            report = json.loads(result.stdout)
+            self.assertTrue(report["windows_copy_shadows_system"])
+            self.assertEqual(report["kb_140903_candidate"], str(preferred))
+            first, second = report["candidates"]
+            self.assertIn("header_error", first)
+            self.assertTrue(second["size_matches_published_win95"])
+            self.assertEqual(second["image"]["format"], "MZ/LE")
+            self.assertEqual(installed.read_bytes(), data)
+            self.assertEqual(preferred.read_bytes(), b"invalid header")
+
+    def test_vtcp_missing_and_ambiguous_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            windows = Path(tmp)
+            self.assertIsNone(mod.audit_win95_vtcp(windows)["kb_140903_candidate"])
+            (windows / "VTCP.386").write_bytes(b"first")
+            if not (windows / "vtcp.386").exists():
+                (windows / "vtcp.386").write_bytes(b"second")
+                with self.assertRaisesRegex(mod.VxdError, "ambiguous"):
+                    mod.audit_win95_vtcp(windows)
 
 
 if __name__ == "__main__":
