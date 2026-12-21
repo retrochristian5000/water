@@ -668,13 +668,16 @@ DWORD __wine_emulate_instruction( EXCEPTION_RECORD *rec, I386_CONTEXT *context )
                   WORD dx = LOWORD(context->Edx);
 		  if (outp)
                   {
-                      data = make_ptr( context, seg, context->Esi, long_addr );
+                      /* The address size selects SI even with a flat selector. */
+                      data = make_ptr( context, seg, long_addr ? context->Esi : LOWORD(context->Esi),
+                                       long_addr );
                       if (long_addr) context->Esi += step;
                       else ADD_LOWORD(context->Esi,step);
                   }
 		  else
                   {
-                      data = make_ptr( context, seg, context->Edi, long_addr );
+                      data = make_ptr( context, seg, long_addr ? context->Edi : LOWORD(context->Edi),
+                                       long_addr );
                       if (long_addr) context->Edi += step;
                       else ADD_LOWORD(context->Edi,step);
                   }
