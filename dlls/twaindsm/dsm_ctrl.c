@@ -430,7 +430,7 @@ TW_UINT16 TWAIN_IdentityGetNext (pTW_IDENTITY pOrigin, TW_MEMREF pData)
 /* DG_CONTROL/DAT_IDENTITY/MSG_OPENDS */
 TW_UINT16 TWAIN_OpenDS (pTW_IDENTITY pOrigin, TW_MEMREF pData)
 {
-	TW_UINT16 i = 0;
+	int i = 0;
 	pTW_IDENTITY pIdentity = (pTW_IDENTITY) pData;
 	activeDS *newSource;
 	HMODULE hmod;
