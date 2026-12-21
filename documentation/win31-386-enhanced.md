@@ -77,6 +77,27 @@ inventory, not the original VMM parser or a driver load order. Windows ANSI
 defaults to CP1252 for unmarked files; use `--encoding` for a different
 guest code page.
 
+**DOS NET.EXE is not the Windows VxD loader.** Workgroups' DOS
+`NET START` can bind already loaded real-mode protocols and adapters,
+and `[Network] AutoStart=` can request extra components, including a
+real-mode redirector. `NET START NETBEUI` loads the real-mode protocol
+instead of the protected-mode `VNB.386`, not instead of all Workgroups
+VxDs. A real-mode redirector left active can prevent Workgroups 3.11
+from providing server functionality. See Microsoft
+[Q89482](https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/89/482.HTM),
+[Q96954](https://jeffpar.github.io/kbarchive/kb/096/Q96954/), and
+[Q107583](https://jeffpar.github.io/kbarchive/kb/107/Q107583/).
+
+The inspector reports `AutoStart` separately from `[386Enh] NetCard`,
+`NetCard3`, `NetMisc`, and `Transport`. These are declarations, not proof
+of a loaded DOS driver, an NDIS binding, or an active VxD. Consult the
+[Workgroups 3.11 Resource Kit](https://ftpmirror.your.org/pub/misc/bitsavers/pdf/microsoft/resource_kits/0030-54303_Windows_for_Workgroups_3.11_Resource_Kit_1993.pdf#page=60)
+for the separate NDIS 2.0 and NDIS 3.0 configuration paths.
+Water's `programs/net` is the Win32 service controller; it does not
+own the DOS bindings and must not substitute for the guest NET.EXE.
+Before choosing a protected-mode driver, a future WIN386 implementation
+needs to know which DOS drivers and protocols actually initialized.
+
 **Shell handoff:** `SYSTEM.INI [boot] shell=` (usually
 `PROGMAN.EXE`) determines the initial shell. Shell startup, not
 the INI file parser or the DOS bootstrap, owns `WIN.INI [windows]

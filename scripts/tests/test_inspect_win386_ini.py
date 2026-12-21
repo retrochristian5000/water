@@ -48,6 +48,23 @@ class Win386IniTests(unittest.TestCase):
         self.assertEqual(third["drivers"], [])
         self.assertEqual(len(report["warnings"]), 3)
 
+    def test_dos_autostart_is_not_a_protected_mode_driver_list(self):
+        result = self.run_ini(
+            b"[network]\nAutoStart=NETBEUI,BASIC,POPUP\n"
+            b"[386Enh]\nNetCard=NIC.386\nNetCard3=SECOND.386\n"
+            b"NetMisc=*vnetbios,Helper.386\nTransport=VNB.386\n"
+            b"[network drivers]\ntransport=NETBEUI.DOS\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["warnings"], [])
+        startup, *protected = report["entries"]
+        self.assertEqual(startup["components"], ["NETBEUI", "BASIC", "POPUP"])
+        self.assertNotIn("drivers", startup)
+        self.assertEqual([entry["key"] for entry in protected],
+                         ["netcard", "netcard3", "netmisc", "transport"])
+        self.assertEqual(protected[-1]["drivers"],
+                         [{"reference": "VNB.386", "kind": "file"}])
+
     def test_bad_header_does_not_inherit_old_section(self):
         result = self.run_ini(b"[386Enh]\ndevice=FIRST.386\n[broken\ndevice=wrong.386")
         report = json.loads(result.stdout)

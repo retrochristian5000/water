@@ -8,7 +8,12 @@ import re
 
 MAX_SIZE = 1024 * 1024
 SECTION = re.compile(r"\[([^\]]+)\][ \t]*(?:;.*)?")
-KEYS = {"386enh": {"device", "network"}, "boot": {"network.drv"}}
+VXD_LISTS = {"network", "netcard", "netcard3", "netmisc", "transport"}
+KEYS = {
+    "386enh": VXD_LISTS | {"device"},
+    "boot": {"network.drv"},
+    "network": {"autostart"},
+}
 
 
 def inspect(contents):
@@ -44,13 +49,15 @@ def inspect(contents):
         elif not value:
             warnings.append(f"line {number}: empty device reference")
 
-        if key == "network":
+        if key in VXD_LISTS or key == "autostart":
             # WfW documents a single comma-separated line. Do not infer
             # continuation, quoting or inline comment rules for driver lists.
             tokens = [token.strip(" \t") for token in value.split(",")] if value else []
             if any(not token or token == "*" or any(c in token for c in ' \t;"')
                    for token in tokens):
-                warnings.append(f"line {number}: malformed or unsupported network list")
+                warnings.append(f"line {number}: malformed or unsupported {key} list")
+            elif key == "autostart":
+                entry["components"] = tokens
             else:
                 entry["drivers"] = [
                     {"reference": token, "kind": "builtin" if token[0] == "*" else "file"}
