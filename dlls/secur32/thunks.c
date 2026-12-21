@@ -594,7 +594,7 @@ static PSecPkgInfoW _copyPackageInfoFlatAToW(const SecPkgInfoA *infoA)
         }
         if ((ret = RtlAllocateHeap(GetProcessHeap(), 0, bytesNeeded)))
         {
-            WCHAR *nextString = (WCHAR *)(char *)ret + sizeof(SecPkgInfoW);
+            WCHAR *nextString = (WCHAR *)((char *)ret + sizeof(SecPkgInfoW));
 
             memcpy(ret, infoA, sizeof(SecPkgInfoA));
             if (infoA->Name)
