@@ -1629,7 +1629,7 @@ static HRESULT draw_rect_edge (HDC hdc, HTHEME theme, int part, int state,
         LineTo(hdc, InnerRect.right-2, InnerRect.top-1+RTpenplus);
     }
 
-    if( ((uFlags & BF_MIDDLE) && retval) || (uFlags & BF_ADJUST) )
+    if( ((uFlags & BF_MIDDLE) && SUCCEEDED(retval)) || (uFlags & BF_ADJUST) )
     {
         int add = (LTRBInnerMono[uType & (BDR_INNER|BDR_OUTER)] != -1 ? 1 : 0)
                 + (LTRBOuterMono[uType & (BDR_INNER|BDR_OUTER)] != -1 ? 1 : 0);
@@ -1639,7 +1639,7 @@ static HRESULT draw_rect_edge (HDC hdc, HTHEME theme, int part, int state,
         if(uFlags & BF_TOP)    InnerRect.top    += add;
         if(uFlags & BF_BOTTOM) InnerRect.bottom -= add;
 
-        if((uFlags & BF_MIDDLE) && retval)
+        if((uFlags & BF_MIDDLE) && SUCCEEDED(retval))
         {
             HBRUSH br = get_edge_brush ((uFlags & BF_MONO) ? EDGE_WINDOW : EDGE_FILL, 
                 theme, part, state);
