@@ -31,6 +31,8 @@
 #define WATER_WIN386_FLAG_VMM        0x00000002
 #define WATER_WIN386_FLAG_WORKGROUPS 0x00000004
 #define WATER_WIN386_FLAG_WFW311     0x00000008
+/* WfW 3.11 requested network-free startup; not a network readiness bit. */
+#define WATER_WIN386_FLAG_NO_NETWORK 0x00000010
 
 #define WATER_WIN386_SESSION_SIZE 32
 

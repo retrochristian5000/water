@@ -319,6 +319,8 @@ static int show_status(void)
     else
         printf("Product: Windows %u.%02u\n",
                LOBYTE(state.windows_mux_version), HIBYTE(state.windows_mux_version));
+    if (state.flags & WATER_WIN386_FLAG_NO_NETWORK)
+        printf("Network boot: disabled by request\n");
     printf("Owner PID: %lu\n", state.owner_pid);
     printf("Windows mux version: %u.%02u\n",
            LOBYTE(state.windows_mux_version), HIBYTE(state.windows_mux_version));
@@ -424,7 +426,7 @@ static void usage(void)
 {
     printf("Water Windows/386 enhanced-mode host\n\n"
            "win386.exe --system-vm [--version 3.0|3.1] [--workgroups 3.1|3.11]\n"
-           "           [--dos-family msdos|pcdos] [--dos-version x.y]\n"
+           "           [--dos-family msdos|pcdos] [--dos-version x.y] [--no-network]\n"
            "           command [args...]\n"
            "win386.exe --dos-vm command [args...]\n"
            "win386.exe --status\n");
@@ -437,6 +439,7 @@ int main(int argc, char **argv)
     BYTE dos_family = WATER_WIN386_DOS_FAMILY_MSDOS;
     DWORD product_flags = 0;
     BOOL version_explicit = FALSE, dos_version_explicit = FALSE;
+    BOOL no_network = FALSE;
     int arg = 1;
 
     if (argc == 2 && !strcmp(argv[1], "--status")) return show_status();
@@ -484,6 +487,13 @@ int main(int argc, char **argv)
             continue;
         }
 
+        if (!strcmp(argv[arg], "--no-network"))
+        {
+            no_network = TRUE;
+            arg++;
+            continue;
+        }
+
         if (!strcmp(argv[arg], "--dos-family"))
         {
             if (arg + 1 >= argc || !parse_dos_family(argv[arg + 1], &dos_family))
@@ -514,6 +524,16 @@ int main(int argc, char **argv)
     {
         fprintf(stderr, "win386: Windows for Workgroups requires the Windows 3.1 kernel line\n");
         return 1;
+    }
+
+    if (no_network)
+    {
+        if (!(product_flags & WATER_WIN386_FLAG_WFW311))
+        {
+            fprintf(stderr, "win386: --no-network requires --workgroups 3.11\n");
+            return 1;
+        }
+        product_flags |= WATER_WIN386_FLAG_NO_NETWORK;
     }
 
     if (!dos_version_explicit)

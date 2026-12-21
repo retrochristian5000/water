@@ -53,6 +53,16 @@ SYSTEM.INI drivers, GDI.EXE and USER.EXE -> `WFWNET.DRV` network
 services -> shell. This is **the WfW 3.1 variant**, not proof that
 plain Windows 3.1 loads those WfW networking components.
 
+**Network isolation in Water:** `win386.exe --system-vm --workgroups 3.11
+--no-network command` carries the WfW 3.11 no-network request into
+KRNL386. It skips `[boot] network.drv` without editing SYSTEM.INI; it does not
+disable host networking or implement the original DOS WIN.COM. The normal
+path still honors a configured network.drv, but does not initialize the
+`[386Enh] network=` VxD chain. Microsoft's Q107131 distinguishes the
+external `vnetbios.386` in its WfW 3.1 example from `*vnetbios` in its 3.11
+example. Water's Win32 `vnetbios.vxd` is not a substitute for either VMM
+provider.
+
 **Shell handoff:** `SYSTEM.INI [boot] shell=` (usually
 `PROGMAN.EXE`) determines the initial shell. Shell startup, not
 the INI file parser or the DOS bootstrap, owns `WIN.INI [windows]

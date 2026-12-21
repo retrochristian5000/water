@@ -200,12 +200,13 @@ BOOL kernel_is_standard_mode_session(void)
     return kernel16_is_krnl286();
 }
 
-static BOOL kernel_is_workgroups_session(void)
+static BOOL kernel_should_load_workgroups_network(void)
 {
     struct win386_session_info session;
 
     return WIN386_QuerySession( &session ) &&
-           (session.flags & WATER_WIN386_FLAG_WORKGROUPS);
+           (session.flags & WATER_WIN386_FLAG_WORKGROUPS) &&
+           !(session.flags & WATER_WIN386_FLAG_NO_NETWORK);
 }
 
 static BYTE kernel_configured_x86_cpu_level(void)
@@ -472,9 +473,10 @@ BOOL WINAPI KERNEL_DllEntryPoint( DWORD reasion, HINSTANCE16 inst, WORD ds,
      * Windows for Workgroups starts its protected-mode network stack under
      * WIN386, then KRNL386 loads the [boot] network.drv (normally WFWNET.DRV).
      * Treat it as optional so a deliberately network-disabled configuration
-     * is not "repaired" into loading a synthetic fallback driver.
+     * is not "repaired" into loading a synthetic fallback driver. Honor
+     * the WIN386 owner's request to skip networking before reading the INI.
      */
-    if (kernel_is_workgroups_session())
+    if (kernel_should_load_workgroups_network())
         load_optional_boot_driver( "network.drv" );
 
     return TRUE;
