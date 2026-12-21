@@ -2523,9 +2523,9 @@ static DWORD send_request( struct request *request, const WCHAR *headers, DWORD 
     if (request->hdr.decompression)
     {
         WCHAR encoding[16];
-        if (request->hdr.decompression == WINHTTP_DECOMPRESSION_FLAG_ALL) wcscpy( encoding, L"gzip, deflate" );
-        else if (request->hdr.decompression == WINHTTP_DECOMPRESSION_FLAG_GZIP) wcscpy( encoding, L"gzip" );
-        else if (request->hdr.decompression == WINHTTP_DECOMPRESSION_FLAG_DEFLATE) wcscpy( encoding, L"deflate" );
+        if (request->hdr.decompression == WINHTTP_DECOMPRESSION_FLAG_ALL) lstrcpynW( encoding, L"gzip, deflate", ARRAY_SIZE( encoding ) );
+        else if (request->hdr.decompression == WINHTTP_DECOMPRESSION_FLAG_GZIP) lstrcpynW( encoding, L"gzip", ARRAY_SIZE( encoding ) );
+        else if (request->hdr.decompression == WINHTTP_DECOMPRESSION_FLAG_DEFLATE) lstrcpynW( encoding, L"deflate", ARRAY_SIZE( encoding ) );
         process_header( request, L"Accept-Encoding", encoding, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE, TRUE );
     }
     if (!(request->hdr.disable_flags & WINHTTP_DISABLE_COOKIES) && (ret = add_cookie_headers( request )))
