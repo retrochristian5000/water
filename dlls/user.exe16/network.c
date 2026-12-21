@@ -244,28 +244,15 @@ WORD WINAPI WNetGetCaps16( WORD capability )
         return 1;
 
     case WNNC16_CONNECTION:
-        /* returns mask of the supported connection functions */
-        return   WNNC16_CON_AddConnection | WNNC16_CON_CancelConnection
-               | WNNC16_CON_GetConnections /* | WNNC16_CON_AutoConnect */
-               | WNNC16_CON_BrowseDialog | WNNC16_CON_RestoreConnection;
+        /* Do not advertise the add, cancel, browse or restore stubs. */
+        return WNNC16_CON_GetConnections;
 
     case WNNC16_PRINTING:
-        /* returns mask of the supported printing functions */
-        return   WNNC16_PRT_OpenJob | WNNC16_PRT_CloseJob | WNNC16_PRT_HoldJob
-               | WNNC16_PRT_ReleaseJob | WNNC16_PRT_CancelJob
-               | WNNC16_PRT_SetJobCopies | WNNC16_PRT_WatchQueue
-               | WNNC16_PRT_UnwatchQueue | WNNC16_PRT_LockQueueData
-               | WNNC16_PRT_UnlockQueueData | WNNC16_PRT_AbortJob
-               | WNNC16_PRT_WriteJob;
-
     case WNNC16_DIALOG:
-        /* returns mask of the supported dialog functions */
-        return   WNNC16_DLG_DeviceMode | WNNC16_DLG_BrowseDialog
-               | WNNC16_DLG_ConnectDialog | WNNC16_DLG_DisconnectDialog
-               | WNNC16_DLG_ViewQueueDialog | WNNC16_DLG_PropertyDialog
-               | WNNC16_DLG_ConnectionDialog
-            /* | WNNC16_DLG_PrinterConnectDialog
-               | WNNC16_DLG_SharesDialog | WNNC16_DLG_ShareAsDialog */;
+    case WNNC16_ERROR:
+    case WNNC16_PRINTMGREXT:
+        /* Stub entry points are exported, but provide no capabilities. */
+        return 0;
 
     case WNNC16_ADMIN:
         /* returns mask of the supported administration functions */
@@ -273,15 +260,6 @@ WORD WINAPI WNetGetCaps16( WORD capability )
         return   WNNC16_ADM_GetDirectoryType
             /* | WNNC16_ADM_DirectoryNotify */ /*not yet supported*/
                | WNNC16_ADM_LongNames /* | WNNC16_ADM_SetDefaultDrive */;
-
-    case WNNC16_ERROR:
-        /* returns mask of the supported error functions */
-        return   WNNC16_ERR_GetError | WNNC16_ERR_GetErrorText;
-
-    case WNNC16_PRINTMGREXT:
-        /* returns the Print Manager version in major and
-           minor format if Print Manager functions are available */
-        return 0x30e; /* printman version of WfW 3.11 */
 
     case 0xffff:
         /* Win 3.11 returns HMODULE of network driver here
@@ -353,7 +331,7 @@ WORD WINAPI WNetBrowseDialog16( HWND16 hParent, WORD nType, LPSTR szPath )
 WORD WINAPI WNetConnectDialog( HWND16 hWndParent, WORD iType )
 {
     FIXME( "(%04x, %x): stub\n", hWndParent, iType );
-    return WN16_SUCCESS;
+    return WN16_NOT_SUPPORTED;
 }
 
 /**************************************************************************
@@ -371,7 +349,7 @@ WORD WINAPI WNetDisconnectDialog16( HWND16 hwndOwner, WORD iType )
 WORD WINAPI WNetConnectionDialog16( HWND16 hWndParent, WORD iType )
 {
     FIXME( "(%04x, %x): stub\n", hWndParent, iType );
-    return WN16_SUCCESS;
+    return WN16_NOT_SUPPORTED;
 }
 
 /**************************************************************************
