@@ -98,6 +98,14 @@ own the DOS bindings and must not substitute for the guest NET.EXE.
 Before choosing a protected-mode driver, a future WIN386 implementation
 needs to know which DOS drivers and protocols actually initialized.
 
+**Check an external driver image with WIN386:** Use
+`win386.exe --check-driver path-to-driver.386` to validate the MZ/LE
+header and object-table extent without opening a Windows session.
+This checks the file contents, not its extension. A successful check is
+not a load: no pages are mapped, fixups applied, or VMM entry points
+called. It neither registers a built-in alias nor handles a starred
+SYSTEM.INI reference.
+
 **Shell handoff:** `SYSTEM.INI [boot] shell=` (usually
 `PROGMAN.EXE`) determines the initial shell. Shell startup, not
 the INI file parser or the DOS bootstrap, owns `WIN.INI [windows]

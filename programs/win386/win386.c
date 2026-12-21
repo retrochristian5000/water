@@ -6,6 +6,7 @@
  * deliberately separate from NTVDM, whose semantics belong to Windows NT.
  */
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -422,6 +423,82 @@ static int run_system_vm(WORD version, WORD dos_version, BYTE dos_family,
     return exit_code;
 }
 
+static uint32_t image_u32(const unsigned char *bytes)
+{
+    return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8 |
+           (uint32_t)bytes[2] << 16 | (uint32_t)bytes[3] << 24;
+}
+
+/* Only the file-admission stage. A valid header does not imply the image
+ * can be relocated or initialized by Water's VMM.
+ */
+static const char *inspect_driver_header(FILE *file)
+{
+    unsigned char mz[64], le[0xac];
+    uint32_t offset, objects, count, flags, type;
+    uint64_t remaining;
+    long size;
+
+    if (fseek(file, 0, SEEK_END) || (size = ftell(file)) < 0 ||
+        fseek(file, 0, SEEK_SET))
+        return "cannot determine image size";
+    if (fread(mz, 1, sizeof(mz), file) != sizeof(mz) ||
+        mz[0] != 'M' || mz[1] != 'Z')
+        return "expected a complete MZ header";
+
+    offset = image_u32(mz + 0x3c);
+    if (offset < sizeof(mz) || offset > (uint64_t)size)
+        return "LE header offset outside image";
+    remaining = (uint64_t)size - offset;
+    if (remaining < sizeof(le))
+        return "truncated LE header";
+    if (fseek(file, (long)offset, SEEK_SET) ||
+        fread(le, 1, sizeof(le), file) != sizeof(le))
+        return "cannot read LE header";
+
+    if (le[0] != 'L' || le[1] != 'E')
+        return "not an LE image";
+    if (le[2] || le[3] || image_u32(le + 4))
+        return "unsupported LE byte order or format level";
+    if (le[0x0a] != 4 || le[0x0b])
+        return "not a Windows VxD image";
+    flags = image_u32(le + 0x10);
+    type = flags & 0x00038000;
+    /* Windows 3.x, static VxD, or dynamic VxD LE module flags. */
+    if (type != 0x00028000 && type != 0x00038000 &&
+        !(type == 0x00008000 && (flags & 0x20)))
+        return "not a VxD module type";
+
+    objects = image_u32(le + 0x40);
+    count = image_u32(le + 0x44);
+    if (!count || objects < sizeof(le) || objects > remaining ||
+        count > (remaining - objects) / 24)
+        return "invalid LE object table";
+
+    return NULL;
+}
+
+static int check_driver_image(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    const char *error;
+
+    if (!file)
+    {
+        fprintf(stderr, "win386: cannot open driver image: %s\n", path);
+        return 1;
+    }
+    error = inspect_driver_header(file);
+    fclose(file);
+    if (error)
+    {
+        fprintf(stderr, "win386: %s: %s\n", path, error);
+        return 1;
+    }
+    printf("Windows VxD header accepted; driver not loaded: %s\n", path);
+    return 0;
+}
+
 static void usage(void)
 {
     printf("Water Windows/386 enhanced-mode host\n\n"
@@ -429,7 +506,8 @@ static void usage(void)
            "           [--dos-family msdos|pcdos] [--dos-version x.y] [--no-network]\n"
            "           command [args...]\n"
            "win386.exe --dos-vm command [args...]\n"
-           "win386.exe --status\n");
+           "win386.exe --status\n"
+           "win386.exe --check-driver path\n");
 }
 
 int main(int argc, char **argv)
@@ -443,6 +521,8 @@ int main(int argc, char **argv)
     int arg = 1;
 
     if (argc == 2 && !strcmp(argv[1], "--status")) return show_status();
+    if (argc == 3 && !strcmp(argv[1], "--check-driver"))
+        return check_driver_image(argv[2]);
 
     if (argc >= 3 && !strcmp(argv[1], "--dos-vm"))
         return run_dos_vm(argv + 2);

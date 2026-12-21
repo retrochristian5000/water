@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the launcher and kernel network policy without starting a guest."""
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -62,7 +63,8 @@ static int run_system_vm(WORD ver, WORD dos, BYTE family, DWORD flags, char **ar
 """ + "\n".join(function(launcher, signature) for signature in (
                 "static BOOL parse_dos_version(", "static BOOL parse_dos_family(",
                 "static BOOL parse_version(", "static BOOL parse_workgroups(",
-                "static void usage(", "int main(")))
+                "static uint32_t image_u32(", "static const char *inspect_driver_header(",
+                "static int check_driver_image(", "static void usage(", "int main(")))
             binary = tmp / "probe"
             subprocess.run(["cc", "-std=c11", "-I", str(tmp), "-I",
                             str(ROOT / "include"), str(source), "-o", str(binary)],
@@ -85,6 +87,54 @@ static int run_system_vm(WORD ver, WORD dos, BYTE family, DWORD flags, char **ar
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("--no-network requires --workgroups 3.11", result.stderr)
+
+            # Test the same launcher entry point with self-contained file
+            # fixtures; no guest code, device initialization, or DLL loading.
+            driver = tmp / "guest driver.386"
+            image = bytearray(0x180)
+            image[:2] = b"MZ"
+            struct.pack_into("<I", image, 0x3c, 0x80)
+            image[0x80:0x82] = b"LE"
+            struct.pack_into("<HH", image, 0x88, 2, 4)
+            struct.pack_into("<II", image, 0xc0, 0xc4, 1)
+
+            def check(sample):
+                driver.write_bytes(sample)
+                result = subprocess.run([binary, "--check-driver", driver],
+                                        capture_output=True, text=True)
+                self.assertEqual(driver.read_bytes(), sample)
+                return result
+
+            for flags in (0x8020, 0x28000, 0x38000):
+                struct.pack_into("<I", image, 0x90, flags)
+                result = check(image)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("driver not loaded", result.stdout)
+
+            for offset, fmt, value, message in (
+                (0x80, "2s", b"NE", "not an LE image"),
+                (0x80, "2s", b"PE", "not an LE image"),
+                (0x80, "2s", b"LX", "not an LE image"),
+                (0x8a, "<H", 1, "not a Windows VxD image"),
+                (0x90, "<I", 0, "not a VxD module type"),
+                (0x3c, "<I", 1, "LE header offset outside image"),
+                (0xc4, "<I", 20, "invalid LE object table"),
+            ):
+                with self.subTest(message=message, value=value):
+                    sample = image[:]
+                    struct.pack_into(fmt, sample, offset, value)
+                    result = check(sample)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn(message, result.stderr)
+
+            result = check(image[:0x110])
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("truncated LE header", result.stderr)
+            driver.unlink()
+            result = subprocess.run([binary, "--check-driver", driver],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("cannot open driver image", result.stderr)
 
 
 if __name__ == "__main__":
