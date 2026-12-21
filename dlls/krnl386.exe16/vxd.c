@@ -141,54 +141,53 @@ done:
 }
 
 
-/* load a VxD and return a file handle to it */
+/* Resolve Water's Win32 VxD module aliases, not DOS/Win9x LE images.
+ * An explicit .386 filename is not an alias for a different .vxd file.
+ */
+static BOOL vxd_alias_name( const WCHAR *filename, WCHAR name[13] )
+{
+    const WCHAR *extension;
+    size_t len;
+
+    if (!filename || !*filename || *filename == '.' ||
+        wcschr( filename, ':' ) || wcschr( filename, '/' ) || wcschr( filename, '\\' ))
+        return FALSE;
+
+    extension = wcschr( filename, '.' );
+    len = lstrlenW( filename );
+    if (!extension && len <= 8)
+    {
+        wcscpy( name, filename );
+        wcscat( name, L".vxd" );
+    }
+    else if (extension && !wcsicmp( extension, L".vxd" ) && len <= 12)
+        wcscpy( name, filename );
+    else
+        return FALSE;
+
+    wcslwr( name );
+    return TRUE;
+}
+
+/* Open a Water VxD module and return a file handle to it. */
 HANDLE __wine_vxd_open( LPCWSTR filenameW, DWORD access, SECURITY_ATTRIBUTES *sa )
 {
     int i;
     HANDLE handle = 0;
     HMODULE module;
-    WCHAR *p, name[13];
+    WCHAR name[13];
 
-    /* This is a built-in VxD alias resolver, not an LE/.386 file loader.
-     * Reject malformed basenames before LoadLibraryW searches for a module.
-     */
-    if (!filenameW || !*filenameW || *filenameW == '.' || wcschr( filenameW, ':' ))
+    if (!vxd_alias_name( filenameW, name ))
     {
         SetLastError( ERROR_FILE_NOT_FOUND );
         return 0;
     }
-
-    /* normalize the filename */
-
-    if (wcschr( filenameW, '/' ) || wcschr( filenameW, '\\' ))
-    {
-        SetLastError( ERROR_FILE_NOT_FOUND );
-        return 0;
-    }
-    p = wcschr( filenameW, '.' );
-    if (!p && lstrlenW( filenameW ) <= 8)
-    {
-        wcscpy( name, filenameW );
-        wcscat( name, L".vxd" );
-    }
-    else if (p && (!wcsicmp( p, L".vxd" ) || !wcsicmp( p, L".386" )) &&
-             lstrlenW( filenameW ) <= 12)
-    {
-        wcscpy( name, filenameW );
-        if (!wcsicmp( p, L".386" )) wcscpy( name + (p - filenameW), L".vxd" );
-    }
-    else
-    {
-        SetLastError( ERROR_FILE_NOT_FOUND );
-        return 0;
-    }
-    wcslwr( name );
 
     /* try to load the module first */
 
     if (!(module = LoadLibraryW( name )))
     {
-        FIXME( "Unknown/unsupported VxD %s. Try setting Windows version to 'nt40' or 'win31'.\n",
+        FIXME( "Unknown/unsupported Wine VxD module %s.\n",
                debugstr_w(name) );
         SetLastError( ERROR_FILE_NOT_FOUND );
         return 0;

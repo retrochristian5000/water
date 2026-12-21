@@ -115,6 +115,17 @@ common backing KERNEL's VxD entries merely because there is no full
 NT 3.50 export table. This does not add an NTVDM VDD implementation
 or change DOS WIN386's handling of external driver files.
 
+**Win9x startup and Win32 opens are different paths.** Windows 95
+retained a static VxD startup path, including legacy SYSTEM.INI drivers,
+and added dynamic VxD opens. A caller that specifies an extension supplies
+a filename, not an extensionless module name
+([Windows 95 startup](https://jeffpar.github.io/kbarchive/kb/174/Q174018/),
+[Microsoft KB 141146](https://ftp.zx.net.nz/pub/mirror/ftp.microsoft.com/MISC/KB/en-us/141/146.HTM)).
+Water's Win32 compatibility aliases accept extensionless names and
+explicit .vxd names but do not rewrite an explicit .386 request to a
+different module. This is not a Win9x static loader and does not claim
+that Windows 95 rejected legacy .386 files at startup.
+
 **Shell handoff:** `SYSTEM.INI [boot] shell=` (usually
 `PROGMAN.EXE`) determines the initial shell. Shell startup, not
 the INI file parser or the DOS bootstrap, owns `WIN.INI [windows]
