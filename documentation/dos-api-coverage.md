@@ -93,3 +93,35 @@ bootable DOS kernel or functional hardware driver.
   https://fd.lod.bz/rbil/interrup/bios_expansion/1ab101.html
 - Existing Water release-specific FAT32 evidence and limitations:
   [Windows 9x FAT32 ledger](fat32-win9x.md)
+
+## Standalone header for diagnostic utilities and drivers
+
+`include/wine/dosapi.h` is an include-only guest ABI reference, usable without
+Windows headers or linking Water. It covers DOS version/vector discovery,
+XMS and DPMI multiplex installation queries, LIM EMS, BIOS A20,
+E820 and PCI discovery, and the DOS character/block device header and
+common request prefix. Its wire structures use bytes, not host pointers,
+compiler packing pragmas, or native-endian register overlays. In particular,
+the 13-byte request prefix is **not** the full size of an IOCTL or disk request.
+
+NTDOS, KRNL386/MSCDEX and the HIMEM compatibility provider now reference
+the shared definitions. A missing MSCDEX packet mapping returns an INT 2Fh
+error without dereferencing the null pointer. This does not validate every
+guest buffer or establish a real-mode driver loader.
+
+WHPPROBE or a DOS driver can compile with a source-pinned copy of the header
+(or an include path to Water's pinned source), using its own compiler-specific
+interrupt and far-pointer transport. The BIOS/EMS/XMS/DPMI constants describe
+historical interfaces, not functionality provided by Water or proof that a
+particular guest supports them. Do not call the DPMI/XMS entry address on the
+strength of the header alone, and do not replace real-mode segment routing
+with a protected-mode selector. No Wine runtime or Windows SDK is needed.
+
+Layout and language-compatibility test:
+`python3 scripts/tests/test_dos_api_header.py`.
+The 16-bit DOS compiler and actual guest execution are separate validation
+requirements.
+
+References: [Microsoft DOS device-driver source documentation](https://github.com/microsoft/MS-DOS/blob/main/v2.0/source/DEVDRIV.txt),
+[DPMI 1687h specification](https://www.delorie.com/djgpp/doc/dpmi/api/2f1687.html),
+[ACPI E820 descriptor](https://uefi.org/specs/ACPI/6.5/15_System_Address_Map_Interfaces.html).

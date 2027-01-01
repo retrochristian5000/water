@@ -168,7 +168,7 @@ void DOSVM_XMSHandler(I386_CONTEXT *context)
 
     switch (AH_reg(context))
     {
-    case 0x00:  /* Get XMS version number */
+    case WATER_DOS_XMS_VERSION_AH:  /* Get XMS version number */
         SET_AX( context, XMS_VERSION );
         SET_BX( context, 0 );
         SET_DX( context, 1 );  /* Water maps the 64K HMA. */
@@ -230,12 +230,12 @@ void DOSVM_XMSHandler(I386_CONTEXT *context)
         }
         break;
 
-    case 0x07:  /* Query A20 */
+    case WATER_DOS_XMS_QUERY_A20_AH:  /* Query A20 */
         SET_AX( context, (xms_global_a20 || xms_local_a20) ? 1 : 0 );
         SET_BL( context, 0 );
         break;
 
-    case 0x08:  /* Query Free Extended Memory */
+    case WATER_DOS_XMS_FREE_MEMORY_AH:  /* Query Free Extended Memory */
     {
         DWORD available = xms_available_kb();
 

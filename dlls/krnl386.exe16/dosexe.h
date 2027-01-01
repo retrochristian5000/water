@@ -26,6 +26,7 @@
 
 #include "windef.h"
 #include "wine/windef16.h"
+#include "wine/dosapi.h"
 #include "winbase.h"
 #include "winnt.h"     /* for PCONTEXT */
 #include "kernel16_private.h"
@@ -168,7 +169,7 @@ typedef struct
     WORD  attr;
     WORD  strategy;
     WORD  interrupt;
-    char  name[8];
+    char  name[WATER_DOS_DEVICE_NAME_SIZE];
 } DOS_DEVICE_HEADER;
 
 #pragma pack(pop)

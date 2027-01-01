@@ -851,7 +851,7 @@ static SEGPTR INT21_GetListOfLists(void)
         lol->nul_dev.attr = 0x8084;  /* character + NUL + device */
         memcpy( lol->nul_dev.name, "NUL     ", sizeof(lol->nul_dev.name) );
 
-        sysvars->con_dev.next_dev = ~0u;
+        sysvars->con_dev.next_dev = WATER_DOS_DEVICE_CHAIN_END;
         sysvars->con_dev.attr = 0x80d3;  /* character + stdin/out + fast CON + no EOF + device */
         memcpy( sysvars->con_dev.name, "CON     ", sizeof(sysvars->con_dev.name) );
         lol->ptr_con_dev_hdr = MAKESEGPTR( handle, offsetof(INT21_SYSVARS, con_dev) );
@@ -4582,7 +4582,7 @@ void WINAPI DOSVM_Int21Handler( I386_CONTEXT *context )
         }
         break;
 
-    case 0x30: /* GET DOS VERSION */
+    case (WATER_DOS_GET_VERSION >> 8): /* GET DOS VERSION */
         TRACE( "GET DOS VERSION - %s requested\n",
                (AL_reg(context) == 0x00) ? "OEM number" : "version flag" );
 
@@ -4654,7 +4654,7 @@ void WINAPI DOSVM_Int21Handler( I386_CONTEXT *context )
             SET_DL( context, INT21_GetBootDrive() );
             break;
 
-        case 0x06: /* GET TRUE VERSION NUMBER */
+        case (WATER_DOS_GET_TRUE_VERSION & 0xff): /* GET TRUE VERSION NUMBER */
             TRACE("GET TRUE VERSION NUMBER\n");
             SET_BL( context, HIBYTE(HIWORD(GetVersion16())) ); /* major */
             SET_BH( context, LOBYTE(HIWORD(GetVersion16())) ); /* minor */
@@ -4674,7 +4674,7 @@ void WINAPI DOSVM_Int21Handler( I386_CONTEXT *context )
         SET_BX( context, offsetof(INT21_HEAP, misc_indos) );
         break;
 
-    case 0x35: /* GET INTERRUPT VECTOR */
+    case WATER_DOS_GET_VECTOR_AH: /* GET INTERRUPT VECTOR */
         TRACE("GET INTERRUPT VECTOR 0x%02x\n",AL_reg(context));
         {
             FARPROC16 addr = DOSVM_GetPMHandler16( AL_reg(context) );

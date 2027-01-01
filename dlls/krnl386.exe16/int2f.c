@@ -233,7 +233,7 @@ void WINAPI DOSVM_Int2fHandler( I386_CONTEXT *context )
         MSCDEX_Handler(context);
         break;
 
-    case 0x16:
+    case WATER_DOS_DPMI_MUX_AH:
         do_int2f_16( context );
         break;
 
@@ -241,15 +241,15 @@ void WINAPI DOSVM_Int2fHandler( I386_CONTEXT *context )
         /* Not supported yet, do nothing */
         break;
 
-    case 0x43:
+    case WATER_DOS_XMS_MUX_AH:
         switch (AL_reg(context))
         {
-        case 0x00:   /* XMS v2+ installation check */
+        case (WATER_DOS_XMS_INSTALL_CHECK & 0xff):   /* XMS v2+ installation check */
             DOSMEM_InitDosMemory();
-            SET_AL( context, xms16_sel ? 0x80 : 0 );
+            SET_AL( context, xms16_sel ? WATER_DOS_XMS_INSTALLED_AL : 0 );
             break;
 
-        case 0x10:   /* XMS v2+ get driver address */
+        case (WATER_DOS_XMS_ENTRY & 0xff):   /* XMS v2+ get driver address */
             DOSMEM_InitDosMemory();
             context->SegEs = xms16_sel;
             SET_BX( context, 0 );
@@ -539,11 +539,11 @@ static void do_int2f_16( I386_CONTEXT *context )
         }
        break;
 
-    case 0x86:  /* DPMI detect mode */
+    case (WATER_DOS_DPMI_MODE_CHECK & 0xff):  /* DPMI detect mode */
         SET_AX( context, 0 );  /* Running under DPMI */
         break;
 
-    case 0x87: /* DPMI installation check / DOSX mode-switch entry */
+    case (WATER_DOS_DPMI_INSTALL_CHECK & 0xff): /* DPMI installation check / DOSX mode-switch entry */
         {
             FARPROC16 entry = get_dosx_entry( "__wine_dosx_pmode_entry" );
 
@@ -557,7 +557,7 @@ static void do_int2f_16( I386_CONTEXT *context )
             SET_AX( context, 0x0000 ); /* DPMI installed */
             SET_BX( context, 0x0000 ); /* Water advertises a 16-bit client host */
             SET_CL( context, DOSVM_GetX86ProcessorLevel() );
-            SET_DX( context, 0x005a ); /* DPMI 0.90 */
+            SET_DX( context, WATER_DOS_DPMI_VERSION_090 ); /* DPMI 0.90 */
             SET_SI( context, 0 );      /* no caller-allocated host-data paragraphs */
             context->SegEs = SELECTOROF(entry);
             SET_DI( context, OFFSETOF(entry) );
@@ -686,21 +686,22 @@ static void MSCDEX_Request(BYTE *driver_request)
     SUB_Q_CHANNEL_DATA          data;
     DWORD                       br;
     BOOL                        present = TRUE;
+    BYTE                        command = driver_request[WATER_DOS_REQUEST_COMMAND_OFFSET];
 
     /* FIXME
      * the following tests are wrong because lots of functions don't require the
      * tray to be closed with a CD inside
      */
-    TRACE("CDROM device driver -> command <%d>\n", driver_request[2]);
+    TRACE("CDROM device driver -> command <%d>\n", command);
 
     /* set status to 0 */
-    PTR_AT(driver_request, 3, WORD) = 0;
-    devName[4] = 'A' + CDROM_GetHeap()->hdr.drive + driver_request[1];
+    PTR_AT(driver_request, WATER_DOS_REQUEST_STATUS_OFFSET, WORD) = 0;
+    devName[4] = 'A' + CDROM_GetHeap()->hdr.drive + driver_request[WATER_DOS_REQUEST_UNIT_OFFSET];
     h = CreateFileA(devName, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, 0);
     if (h == INVALID_HANDLE_VALUE) {
         WARN("Couldn't open cdrom handle\n");
-        driver_request[4] |= 0x80;
-        driver_request[3] = 1;  /* unknown unit */
+        driver_request[WATER_DOS_REQUEST_STATUS_HI] |= WATER_DOS_REQUEST_ERROR >> 8;
+        driver_request[WATER_DOS_REQUEST_STATUS_OFFSET] = 1;  /* unknown unit */
         return;
     }
 
@@ -710,10 +711,10 @@ static void MSCDEX_Request(BYTE *driver_request)
                          &data, sizeof(data), &br, NULL)) {
         if (GetLastError() == STATUS_NO_MEDIA_IN_DEVICE)
         {
-            if (driver_request[2] != 6 && driver_request[2] != 15)
+            if (command != 6 && command != 15)
             {
-                driver_request[4] |= 0x80;
-                driver_request[3] = 2; /* drive not ready */
+                driver_request[WATER_DOS_REQUEST_STATUS_HI] |= WATER_DOS_REQUEST_ERROR >> 8;
+                driver_request[WATER_DOS_REQUEST_STATUS_OFFSET] = 2; /* drive not ready */
                 CloseHandle(h);
                 return;
             }
@@ -721,14 +722,14 @@ static void MSCDEX_Request(BYTE *driver_request)
         }
         else
         {
-            driver_request[4] |= 0x80;
-            driver_request[3] = 1;     /* unknown unit */
+            driver_request[WATER_DOS_REQUEST_STATUS_HI] |= WATER_DOS_REQUEST_ERROR >> 8;
+            driver_request[WATER_DOS_REQUEST_STATUS_OFFSET] = 1;     /* unknown unit */
             CloseHandle(h);
             return;
         }
     }
 
-    switch (driver_request[2]) {
+    switch (command) {
     case 3:
         io_stru = MapSL( MAKESEGPTR(PTR_AT(driver_request, 16, WORD), PTR_AT(driver_request, 14, WORD)));
 
@@ -1058,14 +1059,14 @@ static void MSCDEX_Request(BYTE *driver_request)
         break;
 
     default:
-        FIXME(" ioctl unimplemented <%d>\n", driver_request[2]);
+        FIXME(" ioctl unimplemented <%d>\n", command);
         Error = 0x0c;
     }
 
     /* setting error codes if any */
     if (Error < 255) {
-        driver_request[4] |= 0x80;
-        driver_request[3] = Error;
+        driver_request[WATER_DOS_REQUEST_STATUS_HI] |= WATER_DOS_REQUEST_ERROR >> 8;
+        driver_request[WATER_DOS_REQUEST_STATUS_OFFSET] = Error;
     }
 
     CloseHandle(h);
@@ -1073,8 +1074,9 @@ static void MSCDEX_Request(BYTE *driver_request)
      * 3 == playing && done
      * 1 == done
      */
-    driver_request[4] |=
-        (data.CurrentPosition.Header.AudioStatus == AUDIO_STATUS_IN_PROGRESS) ? 3 : 1;
+    driver_request[WATER_DOS_REQUEST_STATUS_HI] |= WATER_DOS_REQUEST_DONE >> 8;
+    if (data.CurrentPosition.Header.AudioStatus == AUDIO_STATUS_IN_PROGRESS)
+        driver_request[WATER_DOS_REQUEST_STATUS_HI] |= WATER_DOS_REQUEST_BUSY >> 8;
 }
 
 static void MSCDEX_Handler(I386_CONTEXT * context)
@@ -1148,16 +1150,15 @@ static void MSCDEX_Handler(I386_CONTEXT * context)
            driver_request = ldt_get_ptr(context->SegEs, context->Ebx);
 
            if (!driver_request) {
-               /* FIXME - to be deleted ?? */
-               ERR("ES:BX==0 ! SEGFAULT ?\n");
-               ERR("-->BX=0x%04x, ES=0x%04lx, DS=0x%04lx, CX=0x%04x\n",
-                   BX_reg(context), context->SegEs, context->SegDs, CX_reg(context));
-               driver_request[4] |= 0x80;
-               driver_request[3] = 5;  /* bad request length */
+               WARN("Invalid MSCDEX request pointer ES:BX=%04x:%04x\n",
+                    (WORD)context->SegEs, BX_reg(context));
+               /* No packet exists to receive a device status word. */
+               SET_CFLAG( context );
+               SET_AX( context, 0x000d ); /* invalid data */
                return;
            }
 
-           driver_request[1] = CX_reg(context) - cdrom_heap->hdr.drive;
+           driver_request[WATER_DOS_REQUEST_UNIT_OFFSET] = CX_reg(context) - cdrom_heap->hdr.drive;
            MSCDEX_Request(driver_request);
        }
        break;

@@ -1123,6 +1123,7 @@ SOURCES = \
 	wine/asm.h \
 	wine/atsvc.idl \
 	wine/condrv.h \
+	wine/dosapi.h \
 	wine/doskeyb.h \
 	wine/dosvm.h \
 	wine/dcetypes.idl \
