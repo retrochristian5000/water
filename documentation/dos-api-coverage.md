@@ -48,6 +48,7 @@ not proof that no unrelated source contains a similar function.
 | `INT 25h/26h` absolute disk | `programs/ntdos.sys/absdisk.c`: compatibility handlers forward to DEM | **High safety:** validate guest volume identity, bounds, extended packet and write isolation |
 | `INT 13h` BIOS disks | `programs/ntio.sys/int13.c`: VDM BIOS approximation; separate `dlls/int13.vxd` Win95 slot | **High safety:** BIOS physical-disk identity must not be confused with a host C: volume |
 | `INT 1Ah, AX=B101h` PCI BIOS probe | `programs/ntio.sys/bios.c`: no PCI B1xx handler in the audited INT 1Ah dispatcher | **Medium:** check BIOS service presence and version before PCI configuration calls; do not infer native PCIe support |
+| `INT 67h, AX=DE00h–DE0Ch` VCPI | `programs/emm386.exe`: public ABI in `include/wine/dosapi.h`; UMB provider only, no VCPI server | **High for DOS extenders:** 386+ detection, NOEMS/NOVCPI policy, 4-KiB allocation and distinct V86/protected-mode paths |
 | DOS installable `.SYS` strategy/interrupt request packets | `programs/io.sys`: config parser can record driver requests but no real-mode character-driver loader/ABI | **High for drivers:** verify packet structure, driver header, initialization and device I/O, independently from VxD or NT `.SYS` |
 
 An `INT 1Ah` PCI BIOS service being unavailable is **not** a diagnosis of

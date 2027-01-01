@@ -46,6 +46,74 @@
 #define WATER_DOS_EMS_VERSION            0x4600
 #define WATER_DOS_EMS_PAGE_BYTES         0x4000u
 
+/* VCPI 1.0, June 1989 (386+). INT 67h/AH=DEh is the V86 interface;
+ * protected-mode clients instead use a separate 32-bit FAR entry point.
+ * Only the presence query is appropriate for a passive diagnostic after
+ * identifying the EMS handler. No allocation or mode switch is implied.
+ * A zero AH means success; BH and BL report binary version bytes on DE00h.
+ * An absent page frame does not imply an absent VCPI server. */
+#define WATER_DOS_VCPI_FUNCTION_AH       0xde
+#define WATER_DOS_VCPI_INSTALL_CHECK     0xde00
+#define WATER_DOS_VCPI_PM_INTERFACE      0xde01
+#define WATER_DOS_VCPI_MAX_PHYS_PAGE     0xde02
+#define WATER_DOS_VCPI_FREE_PAGES        0xde03
+#define WATER_DOS_VCPI_ALLOC_PAGE        0xde04
+#define WATER_DOS_VCPI_FREE_PAGE         0xde05
+#define WATER_DOS_VCPI_V86_PAGE_PHYS     0xde06
+#define WATER_DOS_VCPI_READ_CR0          0xde07
+#define WATER_DOS_VCPI_READ_DEBUG_REGS   0xde08
+#define WATER_DOS_VCPI_LOAD_DEBUG_REGS   0xde09
+#define WATER_DOS_VCPI_GET_PIC_VECTORS   0xde0a
+#define WATER_DOS_VCPI_SET_PIC_VECTORS   0xde0b
+/* Same AX, distinct direction depending on calling interface. */
+#define WATER_DOS_VCPI_SWITCH_TO_PM      0xde0c
+#define WATER_DOS_VCPI_SWITCH_TO_V86     0xde0c
+
+#define WATER_DOS_VCPI_STATUS(ax)        (((ax) >> 8) & 0xffu)
+#define WATER_DOS_VCPI_MAJOR(bx)         (((bx) >> 8) & 0xffu)
+#define WATER_DOS_VCPI_MINOR(bx)         ((bx) & 0xffu)
+#define WATER_DOS_VCPI_VERSION_100       0x0100u
+#define WATER_DOS_VCPI_SUCCESS           0x00
+/* Recommended specification error values; not all providers use them. */
+#define WATER_DOS_VCPI_BAD_FUNCTION      0x84
+#define WATER_DOS_VCPI_NO_FREE_PAGE      0x88
+#define WATER_DOS_VCPI_INVALID_FREE      0x8a
+#define WATER_DOS_VCPI_INVALID_PAGE      0x8b
+#define WATER_DOS_VCPI_BAD_SUBFUNCTION   0x8f
+#define WATER_DOS_VCPI_PAGE_BYTES        4096u
+#define WATER_DOS_VCPI_PAGE_MASK         0xfffff000UL
+#define WATER_DOS_VCPI_PT_ENTRIES        1024u
+#define WATER_DOS_VCPI_GDT_ENTRIES       3u
+#define WATER_DOS_VCPI_DEBUG_REG_COUNT   8u
+#define WATER_DOS_VCPI_DEBUG_REG_BYTES   32u
+
+/* DE0Ch data block for V86 -> protected mode. The two table addresses
+ * refer to six-byte pseudo-descriptors, not C pointers. The entry address
+ * is a 16:32 far address (offset first). Keep these wire layouts independent
+ * of host alignment, integer width and native endianness. */
+#define WATER_DOS_VCPI_PM_SWITCH_SIZE    22u
+#define WATER_DOS_VCPI_TABLE_REG_SIZE    6u
+struct water_dos_vcpi_pm_switch_wire
+{
+    unsigned char cr3[4], gdtr_address[4], idtr_address[4];
+    unsigned char ldtr[2], tr[2], eip[4], cs[2];
+};
+
+struct water_dos_vcpi_table_reg_wire
+{
+    unsigned char limit[2], base[4];
+};
+
+/* DE0Ch return-to-V86 stack includes the old 32-bit FAR-call return
+ * address. Segment slots are dwords, not packed 16-bit segment values;
+ * the reserved flags slot is filled by a real server. */
+#define WATER_DOS_VCPI_V86_FRAME_SIZE    44u
+struct water_dos_vcpi_v86_frame_wire
+{
+    unsigned char far_return[8], eip[4], cs[4], reserved_flags[4];
+    unsigned char esp[4], ss[4], es[4], ds[4], fs[4], gs[4];
+};
+
 /* BIOS services are separate from the DOS kernel and memory managers. */
 #define WATER_DOS_INT_BIOS_SYSTEM        0x15
 #define WATER_DOS_BIOS_A20_STATE         0x2402
